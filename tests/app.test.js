@@ -14,6 +14,7 @@ const uploadPath = path.join(__dirname, "..", "uploads", uploadName);
 let server;
 let baseUrl;
 let serverOutput = "";
+let sessionUploadPath;
 
 async function freePort() {
   const listener = net.createServer();
@@ -29,7 +30,11 @@ async function freePort() {
 async function request(url, options = {}, cookie) {
   return fetch(`${baseUrl}${url}`, {
     ...options,
-    headers: { ...(options.headers || {}), ...(cookie ? { Cookie: cookie } : {}) }
+    headers: {
+      "X-Forwarded-Proto": "https",
+      ...(options.headers || {}),
+      ...(cookie ? { Cookie: cookie } : {})
+    }
   });
 }
 
@@ -83,6 +88,7 @@ before(async () => {
       PORT: String(port),
       SQLITE_PATH: dbPath,
       DATABASE_URL: "",
+      NODE_ENV: "production",
       ADMIN_EMAIL: "admin@test.example",
       ADMIN_PASSWORD: "test-admin-password",
       SESSION_SECRET: "integration-test-secret"
@@ -113,6 +119,7 @@ after(async () => {
     });
   }
   if (fs.existsSync(uploadPath)) fs.unlinkSync(uploadPath);
+  if (sessionUploadPath && fs.existsSync(sessionUploadPath)) fs.unlinkSync(sessionUploadPath);
   fs.rmSync(tempDir, { recursive: true, force: true });
 });
 
@@ -141,6 +148,7 @@ test("student and administrator workflows enforce the portal requirements", { ti
   const registered = await register.json();
   assert.equal(registered.user.email, "student@test.example");
   assert.equal(Object.hasOwn(registered, "devOtp"), false);
+  const registrationCookie = sessionCookie(register);
   const duplicate = await request("/api/auth/register", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -238,4 +246,26 @@ test("student and administrator workflows enforce the portal requirements", { ti
   assert.equal(stats.notes, 6);
   assert.equal(stats.storageBytes, 46);
   assert.equal((await (await request("/api/admin/users", {}, adminCookie)).json()).users.length, 4);
+
+  const upload = new FormData();
+  upload.set("title", "Session upload test");
+  upload.set("subject", "DBMS");
+  upload.set("semester", "3rd Semester");
+  upload.set("branch", "CSE");
+  upload.set("visibility", "private");
+  upload.set("file", new Blob(["session-authenticated upload"], { type: "text/plain" }), "session-upload.txt");
+  await expectStatus(await request("/api/notes", {
+    method: "POST",
+    body: upload
+  }), 401);
+  const uploaded = await expectStatus(await request("/api/notes", {
+    method: "POST",
+    body: upload
+  }, registrationCookie), 200);
+  const uploadedNote = await uploaded.json();
+  assert.ok(uploadedNote.id, "authenticated student session should authorize multipart uploads");
+  const uploadedDb = new Database(dbPath, { readonly: true });
+  const storedPath = uploadedDb.prepare("SELECT storage_path FROM notes WHERE id=?").get(uploadedNote.id).storage_path;
+  uploadedDb.close();
+  sessionUploadPath = path.join(__dirname, "..", "uploads", storedPath);
 });

@@ -159,6 +159,7 @@ async function run(sql, params = []) {
 
 app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: true }));
+if (process.env.NODE_ENV === "production") app.set("trust proxy", 1);
 app.use(session({
   secret: process.env.SESSION_SECRET || "dev-only-change-me",
   resave: false,

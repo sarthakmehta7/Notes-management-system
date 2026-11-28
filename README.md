@@ -91,6 +91,7 @@ The app can be deployed to a Node-compatible host such as Render, Railway, Fly.i
 
 For production:
 - use HTTPS
+- when TLS terminates at a reverse proxy, forward `X-Forwarded-Proto`; production trusts one proxy so secure session cookies work behind it
 - use a strong random session secret
 - keep Supabase service role key server-side
 - use a private Storage bucket
