@@ -25,7 +25,7 @@ A professional college notes-management portal branded for **Sant Longowal Insti
 
 **Application:** Node.js + Express
 
-**Email:** SMTP / Gmail App Password
+**Authentication:** Student email and password; administrator email/password
 
 The recommended production setup keeps file binaries outside PostgreSQL. Supabase Storage is designed for files and integrates with Postgres access policies. See the official docs:
 - https://supabase.com/docs/guides/storage/quickstart
@@ -40,38 +40,15 @@ The recommended production setup keeps file binaries outside PostgreSQL. Supabas
 
 3. Copy `.env.example` to `.env`.
 4. Leave `DATABASE_URL` blank for local SQLite.
+   The database defaults to `data/notes.db`; set `SQLITE_PATH` to use another file.
 5. Leave Supabase variables blank for local disk storage.
-6. SMTP is optional for free development mode. Without SMTP, the OTP appears in the app and terminal.
-7. Start:
+6. Students can register and sign in with an email address and password; no SMTP or email service is needed.
+7. Set `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `SESSION_SECRET` to private values in `.env`.
+8. Start:
 
    npm start
 
-8. Open `http://localhost:3000`.
-
-### Optional real email OTP delivery
-
-For real email delivery, configure SMTP. For Gmail:
-
-1. Enable 2-Step Verification on the sending Gmail account.
-2. Create a Google App Password (do not use the normal Gmail password).
-3. Put these values in `.env`:
-
-```env
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=465
-SMTP_SECURE=true
-SMTP_USER=your-account@gmail.com
-SMTP_PASS=your-16-character-app-password
-MAIL_FROM="SLIET Notes Portal <your-account@gmail.com>"
-```
-
-Restart the server after changing `.env`:
-
-```powershell
-npm start
-```
-
-If SMTP is not configured, the free development mode generates and displays an OTP locally.
+9. Open `http://localhost:3000`.
 
 ## Production setup
 
@@ -101,7 +78,6 @@ Set:
 - `SUPABASE_URL`
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `SUPABASE_BUCKET=notes`
-- SMTP variables
 - `SESSION_SECRET`
 - admin credentials
 
@@ -135,12 +111,20 @@ The project uses the SLIET name and a clean SLIET monogram in the interface. For
 - `supabase/schema.sql` — PostgreSQL schema
 - `.env.example` — configuration template
 
-## Collaboration and faculty features
+## Student and administrator features
 
-Notes support categories, tags, visibility (`Only me`, `Classmates`, or `All students`),
-favorites, reminders, archive/restore, sharing with view/edit permission, and version
-history storage. Administrators can assign `student`, `faculty`, or `admin` roles from
-the Students screen. Faculty accounts receive a separate dashboard with note-category,
-storage, downloads, and user-activity statistics. The local SQLite database also keeps
-backup metadata; production deployments should schedule encrypted database and Storage
-backups through the hosting provider.
+Students create accounts using a password (hashed before storage) and can organize notes by subject, semester, category, and tags; search
+and filter the notes they can access; preview and download supported attachments; mark
+favorites; set study reminders; archive and restore their uploads; share notes by email
+with view or edit permission; and inspect or restore note metadata versions. Visibility
+can be private, limited to classmates in the same branch and semester, or available to
+all students. Shared recipients need a registered account using the shared email address.
+
+Administrators can review verified-student, note, download, storage, category, and
+activity statistics; inspect accounts and notes; and remove accounts or notes. Admin
+access uses the configured `ADMIN_EMAIL` and `ADMIN_PASSWORD`. The application has no
+faculty account or faculty role.
+
+Accounts created by the earlier email-code version do not have a password. An
+administrator must remove those accounts before students can register them again with a
+password; removing an account also removes that student's notes.

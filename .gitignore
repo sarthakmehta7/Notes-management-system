@@ -1,6 +1,8 @@
 node_modules/
 .env
 data/*.db
+*-wal
+*-shm
 uploads/*
 !uploads/.gitkeep
 *.log
